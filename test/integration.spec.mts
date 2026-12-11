@@ -370,6 +370,26 @@ describe('settings channel', () => {
     assert.equal(result.ok, false)
     assert.equal(result.error.code, 'prompt-discipline/unknown-endpoint')
   })
+
+  it('returns a fully populated success view (no undefined members)', async () => {
+    // The browser client validates the whole response envelope with zod; one
+    // `undefined` member in the value rejects it as "invalid client-request message".
+    const mounted = await mount({ withConnection: true })
+    const state = mounted.rpc.handler?.('state', {}, undefined, OWNER)
+    assert.equal(state.ok, true)
+    const value = state.value
+    assert.deepEqual(value.warnings, [])
+    assert.equal(value.savedAt, null)
+    assert.equal(typeof value.configPath, 'string')
+    assert.equal(value.settings.discipline.text, '')
+    assert.deepEqual(value.settings.overrides, { read: true, grep: true, edit: true, lsp: true })
+    assert.equal(value.settings.unreadNotice, true)
+    // No assembly has run yet, so the application outcome stays at its initial shape.
+    assert.deepEqual(value.application, { overrides: {}, discipline: 'unknown' })
+    const saved = mounted.rpc.handler?.('save', { strict: true }, undefined, OWNER)
+    assert.equal(saved.ok, true)
+    assert.equal(typeof saved.value.savedAt, 'string')
+  })
 })
 
 /** A read result exactly as the tool renders it: envelope, body, footer. */
