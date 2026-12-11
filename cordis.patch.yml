@@ -1,0 +1,39 @@
+# dsh-prompt-discipline — this bundle inserts one plugin row.
+#
+# The plugin corrects the built-in read/grep/edit/lsp guidance and adds an
+# exploration-discipline section at assembly time; it needs no other plugin
+# configuration. Every field below is optional and shown with its default.
+#
+# Inserted ids are addressed from the profile patch too: an entry with
+# `id: prompt-discipline` in the profile's cordis.patch.yml replaces this whole
+# `config` block (patches do not deep-merge), which is how a deployment turns a
+# single override off without editing this file.
+#
+# This block seeds the defaults. The sidebar panel ("读码纪律") writes its own
+# file — `$DSH_HOME/prompt-discipline/config.json`, or `configPath` below — and
+# that file wins per key while it exists; 恢复默认 deletes it.
+
+- insert:
+    - id: prompt-discipline
+      name: 'dsh-prompt-discipline'
+      config:
+        # Empty uses $DSH_HOME/prompt-discipline/config.json. Point it elsewhere
+        # to keep several profiles on separate settings.
+        configPath: ''
+        # Override only text that still matches the shipped wording. Set false
+        # to replace whatever text the section holds.
+        strict: true
+        # Append "N of M lines were not returned" inside the read result's own
+        # envelope when the read stopped short of the end of the file.
+        unreadNotice: true
+        # true applies this plugin's replacement; false keeps the built-in text;
+        # a string replaces the section with that text.
+        overrides:
+          read: true
+          grep: true
+          edit: true
+          lsp: true
+        # false drops the added section; `text` replaces its wording and
+        # `order` moves it between the persona prefix and the tool rules.
+        discipline:
+          enabled: true
