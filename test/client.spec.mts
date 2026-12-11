@@ -120,4 +120,12 @@ describe('browser half', () => {
     const declared = /const mount = \(label, register\) => \{/.test(source)
     assert.equal(declared, true, 'the mount helper declaration is missing')
   })
+
+  it('never sends a payload the JSON body would drop', () => {
+    // The host's clientRequestSchema requires the payload key; JSON.stringify
+    // removes `payload: undefined`, so the call site must default it to {}.
+    const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    assert.match(source, /rpc\.call\(CHANNEL, endpoint, payload \?\? \{\}\)/u,
+      'the rpc.call site must default the payload to {}')
+  })
 })

@@ -373,7 +373,10 @@ window.__ModuleLoader__.load({
         const request = async (endpoint, payload) => {
           const rpc = ctx.connection?.rpc
           if (typeof rpc?.call !== 'function') throw new Error(t('notConnected'))
-          const result = await rpc.call(CHANNEL, endpoint, payload)
+          // The host's clientRequestSchema requires the payload key to be
+          // present; JSON.stringify drops `payload: undefined`, so an omitted
+          // argument would be rejected as "invalid client-request message".
+          const result = await rpc.call(CHANNEL, endpoint, payload ?? {})
           if (!result || result.ok !== true) throw new Error(result?.error?.message ?? 'unknown error')
           return result.value
         }
