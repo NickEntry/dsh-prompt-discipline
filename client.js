@@ -62,6 +62,8 @@ window.__ModuleLoader__.load({
         stateAbsent: '工具未挂载',
         stateOff: '已关闭',
         stateUnknown: '尚未装配',
+        statePending: '还没有模型请求过。发一条消息后回到这里（或点「刷新」），每一项才会显示实际结果。',
+        refresh: '刷新',
         file: '配置文件',
         warnings: '加载警告',
         unsaved: '有未保存的改动',
@@ -104,6 +106,8 @@ window.__ModuleLoader__.load({
         stateAbsent: 'Tool not mounted',
         stateOff: 'Off',
         stateUnknown: 'Not assembled yet',
+        statePending: 'No model request has run yet. Send a message, then come back (or press Refresh) to see what each row actually did.',
+        refresh: 'Refresh',
         file: 'Settings file',
         warnings: 'Load warnings',
         unsaved: 'Unsaved changes',
@@ -192,33 +196,61 @@ window.__ModuleLoader__.load({
         const [notice, setNotice] = useState('')
         const [textOpen, setTextOpen] = useState(false)
 
-        const applyView = useCallback((value) => {
+        /** The editable copy of one server state; a refresh keeps an existing draft. */
+        const draftOf = (settings) => ({
+          strict: settings.strict,
+          unreadNotice: settings.unreadNotice,
+          overrides: { ...settings.overrides },
+          discipline: { enabled: settings.discipline.enabled, text: settings.discipline.text },
+        })
+
+        const applyView = useCallback((value, resetDraft) => {
           setView(value)
-          setDraft({
-            strict: value.settings.strict,
-            unreadNotice: value.settings.unreadNotice,
-            overrides: { ...value.settings.overrides },
-            discipline: { enabled: value.settings.discipline.enabled, text: value.settings.discipline.text },
-          })
+          setDraft((current) => (resetDraft === true || current === null ? draftOf(value.settings) : current))
           setError('')
         }, [])
+
+        /** Re-read the server state; the assembly outcome changes on every model step. */
+        const refresh = useCallback(() => {
+          setBusy(true)
+          return request('state')
+            .then((value) => { applyView(value, false) })
+            .catch((err) => { setError(`${t('loadFailed')}${err?.message ?? err}`) })
+            .finally(() => { setBusy(false) })
+        }, [applyView, request, t])
 
         useEffect(() => {
           let alive = true
           setBusy(true)
           request('state')
-            .then((value) => { if (alive) applyView(value) })
+            .then((value) => { if (alive) applyView(value, true) })
             .catch((err) => { if (alive) setError(`${t('loadFailed')}${err?.message ?? err}`) })
             .finally(() => { if (alive) setBusy(false) })
           return () => { alive = false }
         }, [applyView])
+
+        // A panel that stays mounted while the Agent works would otherwise show
+        // the outcome of the last assembly it happened to see on mount.
+        useEffect(() => {
+          if (typeof document === 'undefined' || typeof window === 'undefined') return undefined
+          const onVisible = () => {
+            if (document.visibilityState === 'hidden') return
+            void refresh()
+          }
+          document.addEventListener('visibilitychange', onVisible)
+          window.addEventListener('focus', onVisible)
+          return () => {
+            document.removeEventListener('visibilitychange', onVisible)
+            window.removeEventListener('focus', onVisible)
+          }
+        }, [refresh])
 
         const run = async (endpoint, payload, successText) => {
           setBusy(true)
           setError('')
           setNotice('')
           try {
-            applyView(await request(endpoint, payload))
+            applyView(await request(endpoint, payload), true)
             if (successText) setNotice(successText)
           } catch (err) {
             setError(`${endpoint === 'save' ? t('saveFailed') : t('loadFailed')}${err?.message ?? err}`)
@@ -258,14 +290,25 @@ window.__ModuleLoader__.load({
             onChange: (enabled) => { setOverride(key, enabled) },
           })))
 
+        // An empty outcome means no assembly has run since this process started.
+        const assembled = Object.keys(view.application?.overrides ?? {}).length > 0
+
         return h('div', { className: 'pd-page' },
           h('style', null, CSS),
-          h('h1', { className: 'pd-title' }, t('title')),
+          h('div', { className: 'pd-head' },
+            h('h1', { className: 'pd-title' }, t('title')),
+            h('button', {
+              type: 'button',
+              className: 'pd-btn ghost',
+              disabled: busy,
+              onClick: () => { void refresh() },
+            }, t('refresh'))),
           h('p', { className: 'pd-sub' }, t('subtitle')),
 
           h('section', { className: 'pd-card' },
             h('div', { className: 'pd-card-title' }, t('tools')),
             h('div', { className: 'pd-card-hint' }, t('toolsHint')),
+            assembled ? null : h('div', { className: 'pd-card-hint' }, t('statePending')),
             ...rows),
 
           h('section', { className: 'pd-card' },

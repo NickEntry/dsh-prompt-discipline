@@ -1,6 +1,6 @@
 {
   "name": "dsh-prompt-discipline",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DeepSeek Harness plugin: correct the built-in read/grep/edit/lsp guidance, add an exploration discipline section, and expose both through a Web settings panel",
   "type": "module",
   "main": "lib/index.js",
