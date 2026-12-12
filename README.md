@@ -4,6 +4,19 @@
 
 还没安装启用。下面是它改了什么、为什么这么改、以及启用和回滚的办法。
 
+## 适配版本
+
+不声明 `engines.dsh`。版本门槛一旦写进 manifest，宿主升级时会把整个 bundle 跳过（`skipping profile bundle ... is incompatible with dsh ...`），插件做的一切当场归零，而错误信息只在启动日志里出现一次。宁可在运行时降级，也不要在加载时被拒。
+
+| DSH 版本 | 状态 | 证据 |
+|---|---|---|
+| `0.2.3-alpha.4` | 已适配 | 47 条用例全过 |
+| `0.3.0-rc.1` | 已适配 | 47 条用例全过 |
+
+「适配」只覆盖它用到的面：`system-prompt/assemble`、`tools/post-execute`、`ctx.systemPrompt.section` / `getSectionOrder`、`connection.rpc`（通道注册要同时注入 `webServer`）、`sidebar.panellist` 与 `main` 两个 slot。这些面没有变，插件就在；哪个面没了，对应的功能自己退场，不会把宿主带崩——四段覆盖按原文精确匹配，原文变了就不动；`post-execute` 变换整体包在 try/catch 里；通道注册失败只记一条 warning。
+
+新版本上来之后先跑一遍 `node --import tsx/esm --test test/integration.spec.mts test/client.spec.mts`：47 条用例跑在真的 `@deepseek-ai/dsh-system-prompt` 上，面一变就会红。
+
 ## 它改了什么
 
 四段覆盖，一段新增。覆盖只对「原文仍是内置那段」的 section 生效（`strict`），上游哪天改写了措辞，这里就自动让路，不会把旧口径再盖回去。
